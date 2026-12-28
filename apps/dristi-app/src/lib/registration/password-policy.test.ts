@@ -7,6 +7,7 @@ import {
   MAX_PASSWORD_LENGTH,
   passwordOk,
   passwordProblem,
+  failingPasswordRules,
 } from "./password-policy";
 
 const person = {
@@ -114,5 +115,14 @@ describe("longerThanAnyPassword (sign-in)", () => {
     // 128 emoji are 256 UTF-16 units but 128 characters to the backend.
     assert.equal(longerThanAnyPassword("😀".repeat(MAX_PASSWORD_LENGTH)), false);
     assert.equal(longerThanAnyPassword(`  ${"a".repeat(MAX_PASSWORD_LENGTH)}  `), false);
+  });
+});
+
+describe("failingPasswordRules", () => {
+  it("lists every rule broken, and passwordProblem is the first", () => {
+    const context = { mobile: "9847012345", name: "Anjali Nair" };
+    assert.deepEqual(failingPasswordRules("1234567", context), ["length", "numeric"]);
+    assert.equal(passwordProblem("1234567", context), "length");
+    assert.deepEqual(failingPasswordRules("court-file-77", context), []);
   });
 });
