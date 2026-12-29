@@ -49,7 +49,10 @@ export function JurisdictionSection() {
     !correction ||
     !!correction.unlockAll ||
     !!correction.isAutoUnlocked?.(correction.step, 0, "otherCases.court");
-  const otherCasesShown = otherCasesOpen || !!correction?.showAll;
+  /* A flag on the list itself (court or case number) shows the rows, read-only: they are
+     corrected in the panel's card, which holds the whole list. */
+  const otherCasesFlagged = !!correction?.defectAt(correction.step, 0, "otherCases.court");
+  const otherCasesShown = otherCasesOpen || otherCasesFlagged || !!correction?.showAll;
   const j = draft.jurisdiction;
   const { prev, next } = neighbours("jurisdiction");
   const { save, error, autosaveProps } = useDetailsSection(

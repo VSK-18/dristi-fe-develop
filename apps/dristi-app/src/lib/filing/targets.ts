@@ -20,7 +20,7 @@
  */
 
 import type { DefectTarget } from "@/lib/tasks/types";
-import type { Address, FilingDraft, StepId } from "./types";
+import type { Address, FilingDraft, OtherCase, StepId } from "./types";
 import type { FilingDropDowns } from "./use-drop-downs";
 
 type Row = Record<string, unknown>;
@@ -138,6 +138,8 @@ export const TARGETABLE_FIELDS = {
     "causeDate",
     "filingDate",
     "condonationReason",
+    // The other complaints pending (JUR-7, JUR-8): one value holds the whole list.
+    "otherCases",
   ],
   // PRY-5 (ADR preference) is a plain three-way radio; PRY-1/2/3 are rich text, corrected
   // in the card's own editor.
@@ -255,6 +257,9 @@ export function readTarget(draft: FilingDraft, target: DefectTarget): string | u
   const row = rowFor(draft, target);
   if (!row) return undefined;
   const value = getAtPath(row, target.field);
+  if (target.field === OTHER_CASES_FIELD) {
+    return Array.isArray(value) ? encodeOtherCases(value as OtherCase[]) : undefined;
+  }
   if (ADDRESS_FIELDS.has(target.field)) {
     const address = toAddress(value);
     return address ? encodeAddress(address) : undefined;
@@ -290,6 +295,8 @@ const ADDRESS_FIELDS = new Set([
   "poaHolder.perm",
   "reps.0.addr",
 ]);
+/** The jurisdiction's list of other complaints pending, held as one value by a defect. */
+const OTHER_CASES_FIELD = "otherCases";
 const POLICE_FIELDS = new Set(["addresses.0.police", "reps.0.police"]);
 /** Rich-text fields, by `step.field`: what the filer wrote is HTML, not a line of text. */
 const RICH_TEXT_FIELDS = new Set([
@@ -323,6 +330,8 @@ export type TargetControlKind =
   /** A configured drop-down: which list it takes is `targetDropDown`. */
   | "dropdown"
   | "police"
+  /** The other complaints pending: a list of court and case number rows. */
+  | "otherCases"
   /** Rich text (the prayer, the affidavit): the same editor the form uses. */
   | "richText"
   | "text"
@@ -369,6 +378,7 @@ export function targetControlKind(target: DefectTarget): TargetControlKind {
   if (target.field === "adr") return "adr";
   if (targetDropDown(target)) return "dropdown";
   if (POLICE_FIELDS.has(target.field)) return "police";
+  if (target.field === OTHER_CASES_FIELD) return "otherCases";
   if (RICH_TEXT_FIELDS.has(`${target.step}.${target.field}`)) return "richText";
   if (AMOUNT_FIELDS.has(target.field)) return "amount";
   if (DATE_FIELDS.has(target.field)) return "date";
@@ -407,6 +417,29 @@ export function encodeAddress(address: Address): string {
   });
 }
 
+/**
+ * The other complaints pending as the one string a defect compares: the rows in order, each
+ * with the court and the case number as typed, so any change to a row is a change to it.
+ */
+export function encodeOtherCases(rows: readonly OtherCase[]): string {
+  return JSON.stringify(rows.map((row) => ({ court: row.court, caseNumber: row.caseNumber })));
+}
+
+/** The rows an `encodeOtherCases` string holds, or `null` if it holds none. */
+export function decodeOtherCases(value: string): OtherCase[] | null {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return null;
+    return parsed.map((row) =>
+      typeof row === "object" && row !== null
+        ? { court: textOf(row, "court"), caseNumber: textOf(row, "caseNumber") }
+        : { court: "", caseNumber: "" },
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** The address an `encodeAddress` string holds, or `null` if it holds none. */
 export function decodeAddress(value: string): Address | null {
   try {
@@ -421,6 +454,11 @@ export function writeTarget(draft: FilingDraft, target: DefectTarget, value: str
   if (target.kind !== "field" || target.explainOnly) return;
   const row = rowFor(draft, target);
   if (!row) return;
+  if (target.field === OTHER_CASES_FIELD) {
+    const rows = decodeOtherCases(value);
+    if (rows) setAtPath(row, target.field, rows);
+    return;
+  }
   if (ADDRESS_FIELDS.has(target.field)) {
     const address = decodeAddress(value);
     if (address) setAtPath(row, target.field, address);

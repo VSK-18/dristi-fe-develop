@@ -229,6 +229,22 @@ describe("saveCorrectionField — the other parts of the case", () => {
     assert.match(JSON.stringify(calls[0]?.body), /I appear in person/);
   });
 
+  it("saves the corrected pending complaints with the jurisdiction section", async () => {
+    const d = createBlankDraft("d-jur");
+    d.jurisdiction.otherPending = "yes";
+    d.jurisdiction.otherCases = [
+      { court: "JMFC I", caseNumber: "CC 1/2025" },
+      { court: "JMFC II", caseNumber: "CC 2/2025" },
+    ];
+    const { api, calls } = fakeApi();
+    assert.equal(await saveCorrectionField(api, "case-1", "JUR-7", d), true);
+    assert.deepEqual(calls[0]?.id, "jurisdiction_limitation");
+    assert.deepEqual((calls[0]?.body as { other_complaints?: unknown }).other_complaints, [
+      { court: "JMFC I", case_number: "CC 1/2025" },
+      { court: "JMFC II", case_number: "CC 2/2025" },
+    ]);
+  });
+
   it("has no write for an unknown ref", async () => {
     const { api, calls } = fakeApi();
     const d = savedDraft();

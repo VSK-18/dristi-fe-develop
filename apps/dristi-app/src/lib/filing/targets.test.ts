@@ -9,7 +9,9 @@ import {
   TARGETABLE_FIELDS,
   TARGETABLE_STEPS,
   decodeAddress,
+  decodeOtherCases,
   encodeAddress,
+  encodeOtherCases,
   isTargetable,
   readTarget,
   targetControlKind,
@@ -62,7 +64,13 @@ describe("every target the type admits is a place the form can show", () => {
           `${step} › ${field} does not resolve on the draft`,
         );
         // An address is written as its encoded string; every other field takes plain text.
-        const value = targetControlKind(target) === "address" ? encodeAddress(KOLLAM) : "corrected";
+        const kind = targetControlKind(target);
+        const value =
+          kind === "address"
+            ? encodeAddress(KOLLAM)
+            : kind === "otherCases"
+              ? encodeOtherCases([{ court: "JMFC I", caseNumber: "CC 482/2025" }])
+              : "corrected";
         writeTarget(d, target, value);
         assert.equal(readTarget(d, target), value, `${step} › ${field} is not writable`);
       }
@@ -287,5 +295,46 @@ describe("an explain-only target", () => {
     assert.equal(readTarget(d, advocate), "");
     writeTarget(d, advocate, "changed");
     assert.equal(readTarget(d, advocate), "");
+  });
+});
+
+describe("the other complaints pending, as one value", () => {
+  const target: DefectTarget = {
+    kind: "field",
+    step: "jurisdiction",
+    instance: 0,
+    field: "otherCases",
+    label: "Court",
+    sectionLabel: "Jurisdiction",
+  };
+
+  it("is edited as a list of rows", () => {
+    assert.equal(targetControlKind(target), "otherCases");
+  });
+
+  it("reads every row and writes the corrected ones back", () => {
+    const d = draft();
+    d.jurisdiction.otherCases = [
+      { court: "JMFC I", caseNumber: "CC 1/2025" },
+      { court: "JMFC II", caseNumber: "CC 2/2025" },
+    ];
+    const before = readTarget(d, target);
+    assert.deepEqual(decodeOtherCases(before ?? ""), d.jurisdiction.otherCases);
+    writeTarget(
+      d,
+      target,
+      encodeOtherCases([{ court: "Sessions Court", caseNumber: "SC 9/2025" }]),
+    );
+    assert.deepEqual(d.jurisdiction.otherCases, [
+      { court: "Sessions Court", caseNumber: "SC 9/2025" },
+    ]);
+    assert.notEqual(readTarget(d, target), before);
+  });
+
+  it("leaves the rows alone when the value is not a list", () => {
+    const d = draft();
+    d.jurisdiction.otherCases = [{ court: "JMFC I", caseNumber: "CC 1/2025" }];
+    writeTarget(d, target, "not a list");
+    assert.deepEqual(d.jurisdiction.otherCases, [{ court: "JMFC I", caseNumber: "CC 1/2025" }]);
   });
 });

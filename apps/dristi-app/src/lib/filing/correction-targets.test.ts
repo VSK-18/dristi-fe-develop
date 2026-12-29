@@ -42,6 +42,16 @@ describe("fieldTargetForRef — cheque and police station ids", () => {
   });
 });
 
+describe("fieldTargetForRef — the other complaints pending", () => {
+  it("maps the court and the case number to the one list", () => {
+    for (const ref of ["JUR-7", "JUR-8"]) {
+      const target = fieldTargetForRef(ref, "L", "S");
+      assert.equal(target?.kind === "field" && target.step, "jurisdiction");
+      assert.equal(target?.kind === "field" && target.field, "otherCases");
+    }
+  });
+});
+
 describe("fieldTargetForRef — rich-text fields", () => {
   it("maps the prayer, the affidavit and the party-in-person affidavit to their editors", () => {
     const at = (ref: string) => {

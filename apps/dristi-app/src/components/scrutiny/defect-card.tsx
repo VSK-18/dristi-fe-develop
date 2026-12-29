@@ -37,7 +37,9 @@ import { GENDER_OPTIONS } from "@/lib/filing/options";
 import { useDropDowns } from "@/lib/filing/use-drop-downs";
 import {
   decodeAddress,
+  decodeOtherCases,
   encodeAddress,
+  encodeOtherCases,
   targetControlKind,
   targetDropDown,
 } from "@/lib/filing/targets";
@@ -52,6 +54,7 @@ import { Field, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui
 import { Textarea } from "@/components/ui/textarea";
 import { AddressFields } from "@/components/filing/address-fields";
 import { DateField } from "@/components/filing/date-field";
+import { OtherCasesEditor } from "@/components/filing/other-cases-editor";
 import { PoliceStationCombo } from "@/components/filing/repeat-lists";
 import { RichTextEditor } from "@/components/filing/rich-text-editor";
 import { OptionSelect, PrefixInput, TextField } from "@/components/filing/inputs";
@@ -176,6 +179,19 @@ function OwnValue({
             idPrefix={id}
           />
         </CorrectionSuspended>
+      </Field>
+    );
+  }
+  if (kind === "otherCases") {
+    /* The whole list in one card: a flag on the court or on the case number opens both. */
+    return (
+      <Field className="gap-3">
+        <FieldTitle className="text-body-compact">{defect.target.label}</FieldTitle>
+        <OtherCasesEditor
+          rows={decodeOtherCases(value) ?? []}
+          onChange={(rows) => onChange(encodeOtherCases(rows))}
+          idPrefix={id}
+        />
       </Field>
     );
   }

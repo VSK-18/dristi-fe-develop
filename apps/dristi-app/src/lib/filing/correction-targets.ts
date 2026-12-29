@@ -115,8 +115,6 @@ const FIELD_TARGET: Record<string, { step: TargetableStep; field: string }> = {
   "LDN-11": { step: "demand-notice", field: "partAmount" },
   // Jurisdiction: JUR-1..8 are user-entered fields. JUR-9/10/11 are auto-computed
   // (cause of action, filing date, delay duration) and stay explain-only.
-  // JUR-7/8 (other pending cases: court name and case number) are list fields with
-  // no plain single-value control — they also stay explain-only.
   "JUR-1": { step: "jurisdiction", field: "deposited" },
   "JUR-2": { step: "jurisdiction", field: "ifsc" },
   "JUR-3": { step: "jurisdiction", field: "payeeBankName" },
@@ -124,6 +122,10 @@ const FIELD_TARGET: Record<string, { step: TargetableStep; field: string }> = {
   "JUR-5": { step: "jurisdiction", field: "payeePolice" },
   "JUR-6a": { step: "jurisdiction", field: "drawerPolice" },
   "JUR-6b": { step: "jurisdiction", field: "otherPending" },
+  // JUR-7 (court) and JUR-8 (case number) are the columns of one list, and a flag on either
+  // opens the other with it, so one card holds the whole list.
+  "JUR-7": { step: "jurisdiction", field: "otherCases" },
+  "JUR-8": { step: "jurisdiction", field: "otherCases" },
   "JUR-12": { step: "jurisdiction", field: "condonationReason" },
   // Prayer and affidavit: rich text. ADR preference: a three-way radio (yes / no / maybe).
   "PRY-1": { step: "adr-prayer", field: "otherDetails" },
