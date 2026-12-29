@@ -13,7 +13,12 @@
 import type { Defect, DefectTarget, DocTarget } from "@/lib/tasks/types";
 
 import { syncIntakeCounts } from "./blank";
-import { chequesFromCase, jurisdictionFromCase, noticesFromCase } from "./case-details-read";
+import {
+  adrFromCase,
+  chequesFromCase,
+  jurisdictionFromCase,
+  noticesFromCase,
+} from "./case-details-read";
 import { accusedFromCase, complainantsFromCase, witnessesFromCase } from "./case-read";
 import { linkDocumentSlots, slotForFlaggedDocument } from "./correction-documents";
 import {
@@ -40,9 +45,10 @@ const BANK_FIELDS = ["ifsc", "bankName", "bankBranch"];
  * Which version of `hydrateCorrectionDraft` built a draft (`FilingDraft.correctionHydration`).
  * Raise it when hydration starts to fill something the screen reads, and every draft built
  * before is rebuilt from the case the next time it is opened.
- *   2 — the parties come from the case alone;  3 — the case's documents on their slots, witnesses.
+ *   2 — the parties come from the case alone;  3 — the case's documents on their slots, witnesses;
+ *   4 — the ADR preference, prayer and affidavit.
  */
-export const CORRECTION_HYDRATION_VERSION = 3;
+export const CORRECTION_HYDRATION_VERSION = 4;
 
 /** The browser draft id a correction uses for a case — stable, so reopening reuses it. */
 export function correctionDraftId(caseId: string): string {
@@ -83,6 +89,12 @@ export function hydrateCorrectionDraft(
     correctionHydration: CORRECTION_HYDRATION_VERSION,
   };
   jurisdictionFromCase(read, next);
+  adrFromCase(read, next);
+  // The affidavit as it was filed, so the card starts from the text scrutiny saw.
+  if (read.affidavit !== null) {
+    next.affidavit = read.affidavit;
+    next.affidavitProvided = true;
+  }
   // Grow the upload groups to match the cheques and notices just added, then point each
   // source slot at the scan the case already holds.
   syncIntakeCounts(next);

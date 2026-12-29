@@ -24,9 +24,9 @@ import type { FilingDraft } from "./types";
  * answers a chain-marked date when its source date is answered, so leaving them out here is
  * safe for submit — the filer corrects the source date and these follow.
  *
- * `PRY-1/2/3/4` (rich text prayer and affidavit) are also absent — there is no rich-text
- * control in the correction card yet. `PRY-5` (ADR preference) is a simple three-way radio
- * and is correctable.
+ * The prayer and affidavit (`PRY-1` to `PRY-4`) and the party-in-person affidavit (`LIT-27`)
+ * are rich text, corrected in the card's own editor. `PRY-5` (ADR preference) is a simple
+ * three-way radio.
  */
 const FIELD_TARGET: Record<string, { step: TargetableStep; field: string }> = {
   // Complainant. Mobile (`LIT-3`, verified by OTP) and party-in-person / type are not
@@ -81,6 +81,7 @@ const FIELD_TARGET: Record<string, { step: TargetableStep; field: string }> = {
   "ACC-23": { step: "accused", field: "reps.0.police" },
   "ACC-24": { step: "accused", field: "jurisdiction" },
   // Witnesses.
+  "LIT-27": { step: "complainant", field: "affidavit" },
   "WIT-1": { step: "witnesses", field: "fullName" },
   "WIT-2": { step: "witnesses", field: "age" },
   "WIT-3": { step: "witnesses", field: "prove" },
@@ -124,8 +125,11 @@ const FIELD_TARGET: Record<string, { step: TargetableStep; field: string }> = {
   "JUR-6a": { step: "jurisdiction", field: "drawerPolice" },
   "JUR-6b": { step: "jurisdiction", field: "otherPending" },
   "JUR-12": { step: "jurisdiction", field: "condonationReason" },
-  // ADR preference: a three-way radio (yes / no / maybe). PRY-1/2/3/4 (rich text) stay
-  // explain-only until the correction card has a rich-text control.
+  // Prayer and affidavit: rich text. ADR preference: a three-way radio (yes / no / maybe).
+  "PRY-1": { step: "adr-prayer", field: "otherDetails" },
+  "PRY-2": { step: "adr-prayer", field: "interimRelief" },
+  "PRY-3": { step: "adr-prayer", field: "finalRelief" },
+  "PRY-4": { step: "affidavit", field: "affidavit" },
   "PRY-5": { step: "adr-prayer", field: "adr" },
 };
 

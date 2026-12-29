@@ -27,7 +27,10 @@ import {
 import { addressFilled } from "./selectors";
 import type { FilingDraft } from "./types";
 
-type SaveApi = Pick<CaseFilingRepository, "updateEvidence" | "updateParticipant" | "saveDetails">;
+type SaveApi = Pick<
+  CaseFilingRepository,
+  "updateEvidence" | "updateParticipant" | "saveDetails" | "saveAffidavit"
+>;
 
 /**
  * Told when a party was written to the case, so the caller can record on the draft what the
@@ -209,8 +212,14 @@ export async function saveCorrectionField(
     return true;
   }
 
-  // ADR/prayer section. PRY-5 (ADR preference) is the only correctable PRY field. The
-  // whole section is PUT, same as jurisdiction.
+  // PRY-4: the affidavit is saved on its own, whole, not as part of a details section.
+  if (fieldId === "PRY-4") {
+    await api.saveAffidavit(caseId, draft.affidavit);
+    return true;
+  }
+
+  // ADR/prayer section: PRY-1/2/3 (the texts) and PRY-5 (ADR preference). The whole section
+  // is PUT, same as jurisdiction.
   if (fieldId.startsWith("PRY")) {
     const body = adrPrayerDetails(draft);
     if (!body) return false;

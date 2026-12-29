@@ -53,6 +53,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AddressFields } from "@/components/filing/address-fields";
 import { DateField } from "@/components/filing/date-field";
 import { PoliceStationCombo } from "@/components/filing/repeat-lists";
+import { RichTextEditor } from "@/components/filing/rich-text-editor";
 import { OptionSelect, PrefixInput, TextField } from "@/components/filing/inputs";
 import { CorrectionSuspended } from "@/components/filing/posture";
 import { YesNoChoice } from "@/components/filing/yes-no-choice";
@@ -175,6 +176,15 @@ function OwnValue({
             idPrefix={id}
           />
         </CorrectionSuspended>
+      </Field>
+    );
+  }
+  if (kind === "richText") {
+    /* The form's own editor, so bold, lists and a pasted format come through as filed. */
+    return (
+      <Field className="gap-2">
+        <FieldTitle className="text-body-compact">{defect.target.label}</FieldTitle>
+        <RichTextEditor value={value} onChange={onChange} ariaLabel={defect.target.label} />
       </Field>
     );
   }

@@ -7,6 +7,11 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
+import {
+  useFieldReadOnly,
+  useFieldReadOnlyHint,
+  useLockedDisabled,
+} from "@/components/filing/posture";
 
 type Command = "bold" | "italic" | "insertOrderedList" | "insertUnorderedList" | "justifyLeft";
 
@@ -52,6 +57,12 @@ export function RichTextEditor({
   handleRef?: React.Ref<RichTextEditorHandle>;
 }) {
   const tr = useTranslations();
+  /* In a correction round the box is shut unless it is the one flagged, and a flagged one is
+     answered in the panel's card, so it only reads. The same two states every input has. */
+  const locked = useLockedDisabled();
+  const flagged = useFieldReadOnly();
+  const hint = useFieldReadOnlyHint();
+  const frozen = locked || flagged;
   const ref = React.useRef<HTMLDivElement>(null);
   const lastValue = React.useRef<string>("");
   // The caret, kept while focus is away in a picker so an insert lands where it was.
@@ -139,6 +150,7 @@ export function RichTextEditor({
             variant="ghost"
             size="icon-sm"
             aria-label={translateText(tr, t.label)}
+            disabled={frozen}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => run(t.cmd)}
             className="relative after:absolute after:-inset-1"
@@ -147,7 +159,10 @@ export function RichTextEditor({
           </Button>
         ))}
         {toolbarEnd ? (
-          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <div
+            inert={frozen}
+            className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2"
+          >
             {toolbarEnd}
           </div>
         ) : null}
@@ -167,7 +182,9 @@ export function RichTextEditor({
           role="textbox"
           aria-multiline="true"
           aria-label={ariaLabel}
-          contentEditable
+          aria-readonly={frozen || undefined}
+          aria-describedby={hint}
+          contentEditable={!frozen}
           suppressContentEditableWarning
           onInput={emit}
           onBlur={emit}

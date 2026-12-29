@@ -9,11 +9,18 @@ import { accusedBodies, complainantBodies, witnessBodies } from "./parties";
 import { intakeSlots } from "./selectors";
 import type { FilingDraft } from "./types";
 
-type Call = { op: "participant" | "evidence" | "details"; id: string; body: unknown };
+type Call = {
+  op: "participant" | "evidence" | "details" | "affidavit";
+  id: string;
+  body: unknown;
+};
 
 function fakeApi() {
   const calls: Call[] = [];
-  const api: Pick<CaseFilingRepository, "updateEvidence" | "updateParticipant" | "saveDetails"> = {
+  const api: Pick<
+    CaseFilingRepository,
+    "updateEvidence" | "updateParticipant" | "saveDetails" | "saveAffidavit"
+  > = {
     async updateEvidence(_caseId, id, patch) {
       calls.push({ op: "evidence", id, body: patch });
       return { caseEvidenceId: id, evidenceType: "CHEQUE", ordinal: 1 };
@@ -23,6 +30,9 @@ function fakeApi() {
     },
     async saveDetails(_caseId, section, body) {
       calls.push({ op: "details", id: section, body });
+    },
+    async saveAffidavit(_caseId, affidavit) {
+      calls.push({ op: "affidavit", id: "affidavit", body: affidavit });
     },
   };
   return { api, calls };
@@ -186,6 +196,37 @@ describe("saveCorrectionField — the other parts of the case", () => {
     const { api, calls } = fakeApi();
     assert.equal(await saveCorrectionField(api, "case-1", "CHQ-10[0]", d), true);
     assert.deepEqual([calls[0]?.op, calls[0]?.id], ["evidence", "ev-2"]);
+  });
+
+  it("saves a corrected prayer text with the rest of the prayer section", async () => {
+    const d = createBlankDraft("d-pry");
+    d.adr.finalRelief = "<p>Pay the cheque amount.</p>";
+    const { api, calls } = fakeApi();
+    assert.equal(await saveCorrectionField(api, "case-1", "PRY-3", d), true);
+    assert.deepEqual([calls[0]?.op, calls[0]?.id], ["details", "adr_other_prayer"]);
+    // The blank draft already carries the standard interim relief, so check the corrected text.
+    assert.equal(
+      (calls[0]?.body as { final_relief?: string }).final_relief,
+      "<p>Pay the cheque amount.</p>",
+    );
+  });
+
+  it("saves a corrected affidavit on its own, whole", async () => {
+    const d = createBlankDraft("d-aff");
+    d.affidavit = "<p>Sworn text.</p>";
+    const { api, calls } = fakeApi();
+    assert.equal(await saveCorrectionField(api, "case-1", "PRY-4", d), true);
+    assert.deepEqual(calls, [{ op: "affidavit", id: "affidavit", body: "<p>Sworn text.</p>" }]);
+  });
+
+  it("saves a corrected party-in-person affidavit with its complainant", async () => {
+    const d = savedDraft();
+    d.complainants[0].pip = "yes";
+    d.complainants[0].affidavit = "<p>I appear in person.</p>";
+    const { api, calls } = fakeApi();
+    assert.equal(await saveCorrectionField(api, "case-1", "LIT-27[0]", d), true);
+    assert.equal(calls[0]?.op, "participant");
+    assert.match(JSON.stringify(calls[0]?.body), /I appear in person/);
   });
 
   it("has no write for an unknown ref", async () => {

@@ -31,6 +31,7 @@ import { FilingFooter } from "@/components/filing/filing-footer";
 import { FilingPageHeader } from "@/components/filing/filing-page-header";
 import { FilingMain } from "@/components/filing/filing-shell";
 import { FormCard } from "@/components/filing/form-card";
+import { FormField } from "@/components/filing/form-field";
 import { SectionNotice } from "@/components/filing/notices";
 import { RichTextEditor } from "@/components/filing/rich-text-editor";
 import { richTextHasContent } from "@/lib/filing/details";
@@ -119,20 +120,22 @@ export function AffidavitSection() {
               : t("affidavitSection_writtenFromTheCaseDetailsAnd")
           }
         >
-          <RichTextEditor
-            value={value}
-            onChange={(html) => {
-              setEdited(true);
-              update((d) => {
-                d.affidavit = html;
-                // The filer has made it their own — a later clear must stay cleared, not
-                // snap back to the standard text. Restoring the standard undoes this.
-                d.affidavitProvided = true;
-              });
-            }}
-            ariaLabel={t("affidavitSection_affidavitOfFact")}
-            minHeightClassName="min-h-96"
-          />
+          <FormField asGroup name="affidavit" label={t("affidavitSection_affidavit")}>
+            <RichTextEditor
+              value={value}
+              onChange={(html) => {
+                setEdited(true);
+                update((d) => {
+                  d.affidavit = html;
+                  // The filer has made it their own — a later clear must stay cleared, not
+                  // snap back to the standard text. Restoring the standard undoes this.
+                  d.affidavitProvided = true;
+                });
+              }}
+              ariaLabel={t("affidavitSection_affidavitOfFact")}
+              minHeightClassName="min-h-96"
+            />
+          </FormField>
         </FormCard>
 
         {error ? (

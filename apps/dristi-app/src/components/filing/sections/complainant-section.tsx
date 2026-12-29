@@ -756,11 +756,13 @@ export function ComplainantSection() {
               title={t("complainantSection_affidavitForAppearingAsPartyIn")}
               description={t("complainantSection_preFilledFromTheStandardTemplate")}
             >
-              <RichTextEditor
-                value={c.affidavit}
-                onChange={(html) => set("affidavit", html)}
-                ariaLabel={t("complainantSection_affidavitForAppearingAsPartyIn")}
-              />
+              <FormField asGroup name="affidavit" label={t("affidavitSection_affidavit")}>
+                <RichTextEditor
+                  value={c.affidavit}
+                  onChange={(html) => set("affidavit", html)}
+                  ariaLabel={t("complainantSection_affidavitForAppearingAsPartyIn")}
+                />
+              </FormField>
             </FormCard>
           ) : null}
         </CorrectionInstance>

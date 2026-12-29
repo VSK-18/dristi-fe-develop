@@ -83,6 +83,7 @@ export function AdrPrayerSection() {
         <FormCard title={t("adrPrayerSection_otherDetails")}>
           <FormField
             asGroup
+            name="otherDetails"
             label={t(OTHER_DETAILS_QUESTION)}
             tip={t("adrPrayerSection_anythingTheCourtShouldKnowThat")}
             helpPlacement="above"
@@ -110,6 +111,7 @@ export function AdrPrayerSection() {
         >
           <FormField
             asGroup
+            name="interimRelief"
             label={t("adrPrayerSection_interimRelief")}
             required
             helpPlacement="above"
@@ -123,6 +125,7 @@ export function AdrPrayerSection() {
           </FormField>
           <FormField
             asGroup
+            name="finalRelief"
             label={t("adrPrayerSection_finalRelief")}
             required
             helpPlacement="above"

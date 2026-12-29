@@ -231,6 +231,40 @@ describe("buildCorrectionDefects — power of attorney", () => {
   });
 });
 
+describe("hydrateCorrectionDraft — the prayer and the affidavit", () => {
+  it("starts from the prayer and the affidavit as they were filed", () => {
+    const read: CaseRead = {
+      ...EMPTY_CASE,
+      details: {
+        adr_other_prayer: {
+          adr_preference: "NO",
+          other_details: "<p>More.</p>",
+          interim_relief: "<p>Interim.</p>",
+          final_relief: "<p>Final.</p>",
+        },
+      },
+      affidavit: "<p>Sworn.</p>",
+    };
+    const next = hydrateCorrectionDraft(read, createBlankDraft("d-pray"), null);
+    assert.equal(next.adr.adr, "no");
+    assert.equal(next.adr.otherDetails, "<p>More.</p>");
+    assert.equal(next.adr.interimRelief, "<p>Interim.</p>");
+    assert.equal(next.adr.finalRelief, "<p>Final.</p>");
+    assert.equal(next.affidavit, "<p>Sworn.</p>");
+    assert.equal(next.affidavitProvided, true);
+  });
+
+  it("records the filed text of a flagged prayer as the value scrutiny saw", () => {
+    const draft = createBlankDraft("d-baseline");
+    draft.adr.finalRelief = "<p>Final.</p>";
+    const { defects } = buildCorrectionDefects(
+      corrections({ flags: [defect({ ref: "PRY-3", section: "PRY", label: "Final relief" })] }),
+      draft,
+    );
+    assert.equal(defects[0]?.valueAtReturn, "<p>Final.</p>");
+  });
+});
+
 describe("hydrateCorrectionDraft", () => {
   it("is stamped with the hydration version, so an older draft is rebuilt", () => {
     const next = hydrateCorrectionDraft(EMPTY_CASE, createBlankDraft("d-ver"), null);

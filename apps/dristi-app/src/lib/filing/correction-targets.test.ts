@@ -42,6 +42,20 @@ describe("fieldTargetForRef — cheque and police station ids", () => {
   });
 });
 
+describe("fieldTargetForRef — rich-text fields", () => {
+  it("maps the prayer, the affidavit and the party-in-person affidavit to their editors", () => {
+    const at = (ref: string) => {
+      const target = fieldTargetForRef(ref, "L", "S");
+      return target?.kind === "field" ? [target.step, target.field] : null;
+    };
+    assert.deepEqual(at("PRY-1"), ["adr-prayer", "otherDetails"]);
+    assert.deepEqual(at("PRY-2"), ["adr-prayer", "interimRelief"]);
+    assert.deepEqual(at("PRY-3"), ["adr-prayer", "finalRelief"]);
+    assert.deepEqual(at("PRY-4"), ["affidavit", "affidavit"]);
+    assert.deepEqual(at("LIT-27[0]"), ["complainant", "affidavit"]);
+  });
+});
+
 describe("fieldTargetForRef", () => {
   it("maps the litigant, cheque and notice fields the form can edit", () => {
     assert.deepEqual(fieldTargetForRef("CHQ-1[0]", "Date on cheque", "Cheque 1"), {

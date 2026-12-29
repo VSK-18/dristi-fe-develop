@@ -80,6 +80,8 @@ export const TARGETABLE_FIELDS = {
     "rep.gender",
     "rep.differentlyAbled",
     "rep.addr",
+    // The party-in-person affidavit (rich text).
+    "affidavit",
   ],
   // contacts.0 and addresses.0 are the first row in each list; ContactList and AddressBlockList
   // already give them name= in that form, so the frame can find them.
@@ -137,10 +139,11 @@ export const TARGETABLE_FIELDS = {
     "filingDate",
     "condonationReason",
   ],
-  // PRY-5 (ADR preference) is a plain three-way radio — correctable. PRY-1/2/3/4 are rich
-  // text and the affidavit's own screen; they stay explain-only (not listed here, so they
-  // fall through to `explainOnlyTargetForRef` in correction-draft.ts).
-  "adr-prayer": ["adr"],
+  // PRY-5 (ADR preference) is a plain three-way radio; PRY-1/2/3 are rich text, corrected
+  // in the card's own editor.
+  "adr-prayer": ["adr", "otherDetails", "interimRelief", "finalRelief"],
+  // PRY-4: the affidavit is its own screen, and its text sits on the draft itself.
+  affidavit: ["affidavit"],
 } as const satisfies Partial<Record<StepId, readonly string[]>>;
 
 /** The steps a *field* defect may name. Document defects target the intake step. */
@@ -148,13 +151,10 @@ export type TargetableStep = keyof typeof TARGETABLE_FIELDS;
 
 /**
  * Steps whose flags can only be kept as filed, never corrected here: their sections carry no
- * fields a defect can find (the advocate is picked from a directory; the affidavit is a rich
- * text screen of its own). A defect on one is `explainOnly`.
- *
- * `adr-prayer` is NOT here — PRY-5 (ADR preference) is correctable. PRY-1/2/3/4 (rich text)
- * are still explain-only because they are not listed in `TARGETABLE_FIELDS["adr-prayer"]`.
+ * fields a defect can find (the advocate is picked from a directory). A defect on one is
+ * `explainOnly`.
  */
-export const EXPLAIN_ONLY_STEPS = ["advocate", "affidavit"] as const;
+export const EXPLAIN_ONLY_STEPS = ["advocate"] as const;
 export type ExplainOnlyStep = (typeof EXPLAIN_ONLY_STEPS)[number];
 
 export const TARGETABLE_STEPS = Object.keys(TARGETABLE_FIELDS) as TargetableStep[];
@@ -191,6 +191,8 @@ function rowFor(draft: FilingDraft, target: DefectTarget): Row | undefined {
       return draft.jurisdiction as unknown as Row;
     case "adr-prayer":
       return draft.adr as unknown as Row;
+    case "affidavit":
+      return draft as unknown as Row;
     default:
       return undefined;
   }
@@ -289,6 +291,14 @@ const ADDRESS_FIELDS = new Set([
   "reps.0.addr",
 ]);
 const POLICE_FIELDS = new Set(["addresses.0.police", "reps.0.police"]);
+/** Rich-text fields, by `step.field`: what the filer wrote is HTML, not a line of text. */
+const RICH_TEXT_FIELDS = new Set([
+  "adr-prayer.otherDetails",
+  "adr-prayer.interimRelief",
+  "adr-prayer.finalRelief",
+  "affidavit.affidavit",
+  "complainant.affidavit",
+]);
 const DATE_FIELDS = new Set([
   "dateOnCheque",
   "presentDate",
@@ -313,6 +323,8 @@ export type TargetControlKind =
   /** A configured drop-down: which list it takes is `targetDropDown`. */
   | "dropdown"
   | "police"
+  /** Rich text (the prayer, the affidavit): the same editor the form uses. */
+  | "richText"
   | "text"
   /** Nothing to edit: the flag can only be kept as filed. */
   | "none";
@@ -357,6 +369,7 @@ export function targetControlKind(target: DefectTarget): TargetControlKind {
   if (target.field === "adr") return "adr";
   if (targetDropDown(target)) return "dropdown";
   if (POLICE_FIELDS.has(target.field)) return "police";
+  if (RICH_TEXT_FIELDS.has(`${target.step}.${target.field}`)) return "richText";
   if (AMOUNT_FIELDS.has(target.field)) return "amount";
   if (DATE_FIELDS.has(target.field)) return "date";
   return "text";
