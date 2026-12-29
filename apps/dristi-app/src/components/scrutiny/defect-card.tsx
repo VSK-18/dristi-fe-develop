@@ -54,6 +54,7 @@ import { Field, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui
 import { Textarea } from "@/components/ui/textarea";
 import { AddressFields } from "@/components/filing/address-fields";
 import { DateField } from "@/components/filing/date-field";
+import { AdvocateEditor } from "@/components/filing/advocate-editor";
 import { OtherCasesEditor } from "@/components/filing/other-cases-editor";
 import { PoliceStationCombo } from "@/components/filing/repeat-lists";
 import { RichTextEditor } from "@/components/filing/rich-text-editor";
@@ -180,6 +181,18 @@ function OwnValue({
           />
         </CorrectionSuspended>
       </Field>
+    );
+  }
+  if (kind === "advocate") {
+    /* Who they are and whom they act for, in one card: the name follows the bar registration. */
+    return (
+      <AdvocateEditor
+        value={value}
+        onChange={onChange}
+        rowIndex={defect.target.kind === "field" ? (defect.target.instance ?? 0) : 0}
+        label={t("advocateSection_advocate")}
+        idPrefix={id}
+      />
     );
   }
   if (kind === "otherCases") {

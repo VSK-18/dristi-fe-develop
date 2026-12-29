@@ -11,6 +11,7 @@ import {
   decodeAddress,
   decodeOtherCases,
   encodeAddress,
+  encodeAdvocate,
   encodeOtherCases,
   isTargetable,
   readTarget,
@@ -70,7 +71,14 @@ describe("every target the type admits is a place the form can show", () => {
             ? encodeAddress(KOLLAM)
             : kind === "otherCases"
               ? encodeOtherCases([{ court: "JMFC I", caseNumber: "CC 482/2025" }])
-              : "corrected";
+              : kind === "advocate"
+                ? encodeAdvocate({
+                    advocateId: "adv-1",
+                    barNumber: "KL/2026/1",
+                    name: "Test Advocate",
+                    forComplainants: [0],
+                  })
+                : "corrected";
         writeTarget(d, target, value);
         assert.equal(readTarget(d, target), value, `${step} › ${field} is not writable`);
       }
@@ -336,5 +344,47 @@ describe("the other complaints pending, as one value", () => {
     d.jurisdiction.otherCases = [{ court: "JMFC I", caseNumber: "CC 1/2025" }];
     writeTarget(d, target, "not a list");
     assert.deepEqual(d.jurisdiction.otherCases, [{ court: "JMFC I", caseNumber: "CC 1/2025" }]);
+  });
+});
+
+describe("an advocate, as one value", () => {
+  const target: DefectTarget = {
+    kind: "field",
+    step: "advocate",
+    instance: 0,
+    field: "advocate",
+    label: "Advocate",
+    sectionLabel: "Advocate",
+  };
+
+  it("is edited as an advocate and the complainants they act for", () => {
+    assert.equal(targetControlKind(target), "advocate");
+  });
+
+  it("reads who they are and writes the corrected advocate back to the row", () => {
+    const d = draft();
+    d.advocates[0].advocateId = "adv-1";
+    d.advocates[0].barNumber = "KL/2026/1";
+    d.advocates[0].name = "First Advocate";
+    d.advocates[0].forComplainants = [0];
+    const before = readTarget(d, target);
+    writeTarget(
+      d,
+      target,
+      encodeAdvocate({
+        advocateId: "adv-2",
+        barNumber: "KL/2026/2",
+        name: "Second Advocate",
+        forComplainants: [0, 1],
+      }),
+    );
+    assert.equal(d.advocates[0].advocateId, "adv-2");
+    assert.equal(d.advocates[0].name, "Second Advocate");
+    assert.deepEqual(d.advocates[0].forComplainants, [0, 1]);
+    assert.notEqual(readTarget(d, target), before);
+  });
+
+  it("holds nothing for an advocate the draft has no row for", () => {
+    assert.equal(readTarget(draft(), { ...target, instance: 5 }), undefined);
   });
 });

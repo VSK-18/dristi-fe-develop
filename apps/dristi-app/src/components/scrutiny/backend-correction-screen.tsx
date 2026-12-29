@@ -15,6 +15,7 @@ import {
   isCaseSubmitted,
   replaceFlaggedDocument,
   saveCorrectionField,
+  type AdvocateSaved,
   type PartyRole,
 } from "@/lib/filing/correction-save";
 import { getCaseFilingRepository } from "@/lib/filing/data";
@@ -237,6 +238,20 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
           const written = new Set<string>();
           let working = draft;
           let evidenceDateSaved = false;
+          // An advocate written to the case: remember what it now holds, on the draft and in
+          // this pass, so the next write compares against it. Writing one answers every flag
+          // on the advocates, so the keeps among them are sent again below.
+          const advocateSaved: AdvocateSaved = (rowId, saved) => {
+            written.add("ADV");
+            working = {
+              ...working,
+              advocates: working.advocates.map((a) => (a.id === rowId ? { ...a, ...saved } : a)),
+            };
+            update((d) => {
+              const row = d.advocates.find((a) => a.id === rowId);
+              if (row) Object.assign(row, saved);
+            });
+          };
 
           // Reverts first. A change that had been saved as "edited" but is now undefined means
           // the advocate undid it; restore the return value on the backend before any new edits
@@ -248,14 +263,21 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
             const flag = byN.get(change.n);
             if (!flag) continue;
             try {
-              await saveCorrectionField(repo, caseId, flag.ref, working, (party) => {
-                written.add(`${party.section}[${party.record}]`);
-                working = withSavedBody(working, party);
-                update((d) => {
-                  const row: { savedBodies?: string[] } | undefined = d[party.role][party.row];
-                  if (row) row.savedBodies = [party.savedBody];
-                });
-              });
+              await saveCorrectionField(
+                repo,
+                caseId,
+                flag.ref,
+                working,
+                (party) => {
+                  written.add(`${party.section}[${party.record}]`);
+                  working = withSavedBody(working, party);
+                  update((d) => {
+                    const row: { savedBodies?: string[] } | undefined = d[party.role][party.row];
+                    if (row) row.savedBodies = [party.savedBody];
+                  });
+                },
+                advocateSaved,
+              );
               committed.delete(change.n);
               if (flag.ref.startsWith("CHQ") || flag.ref.startsWith("LDN")) {
                 evidenceDateSaved = true;
@@ -275,14 +297,21 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
             const signature = signatureOf(resolution);
             if (committed.get(change.n) === signature) continue;
             try {
-              const saved = await saveCorrectionField(repo, caseId, flag.ref, working, (party) => {
-                written.add(`${party.section}[${party.record}]`);
-                working = withSavedBody(working, party);
-                update((d) => {
-                  const row: { savedBodies?: string[] } | undefined = d[party.role][party.row];
-                  if (row) row.savedBodies = [party.savedBody];
-                });
-              });
+              const saved = await saveCorrectionField(
+                repo,
+                caseId,
+                flag.ref,
+                working,
+                (party) => {
+                  written.add(`${party.section}[${party.record}]`);
+                  working = withSavedBody(working, party);
+                  update((d) => {
+                    const row: { savedBodies?: string[] } | undefined = d[party.role][party.row];
+                    if (row) row.savedBodies = [party.savedBody];
+                  });
+                },
+                advocateSaved,
+              );
               if (saved) committed.set(change.n, signature);
               if (flag.ref.startsWith("CHQ") || flag.ref.startsWith("LDN")) {
                 evidenceDateSaved = true;
@@ -349,7 +378,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
             const signature = signatureOf(resolution);
             if (committed.get(change.n) === signature) continue;
             try {
-              await saveCorrectionField(repo, caseId, flag.ref, working);
+              await saveCorrectionField(repo, caseId, flag.ref, working, undefined, advocateSaved);
               if (prefix === "CHQ" || prefix === "LDN") evidenceDateSaved = true;
             } catch (error) {
               failed(error);
@@ -395,7 +424,10 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
             const flag = byN.get(n);
             const parsed = flag ? parseFieldRef(flag.ref) : null;
             if (!flag || !parsed) continue;
-            if (!written.has(`${parsed.fieldId.split("-")[0]}[${parsed.instance}]`)) continue;
+            const section = parsed.fieldId.split("-")[0];
+            // An advocate write answers every flag on the advocates; a party's, only its own.
+            if (!written.has(section === "ADV" ? "ADV" : `${section}[${parsed.instance}]`))
+              continue;
             try {
               await repo.explainFlag(caseId, flag.id, reason);
             } catch (error) {

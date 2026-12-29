@@ -20,7 +20,7 @@
  */
 
 import type { DefectTarget } from "@/lib/tasks/types";
-import type { Address, FilingDraft, OtherCase, StepId } from "./types";
+import type { Address, Advocate, FilingDraft, OtherCase, StepId } from "./types";
 import type { FilingDropDowns } from "./use-drop-downs";
 
 type Row = Record<string, unknown>;
@@ -144,6 +144,8 @@ export const TARGETABLE_FIELDS = {
   // PRY-5 (ADR preference) is a plain three-way radio; PRY-1/2/3 are rich text, corrected
   // in the card's own editor.
   "adr-prayer": ["adr", "otherDetails", "interimRelief", "finalRelief"],
+  // The advocate (ADV-2, ADV-3, ADV-4): one value holds who it is and whom they act for.
+  advocate: ["advocate"],
   // PRY-4: the affidavit is its own screen, and its text sits on the draft itself.
   affidavit: ["affidavit"],
 } as const satisfies Partial<Record<StepId, readonly string[]>>;
@@ -153,10 +155,9 @@ export type TargetableStep = keyof typeof TARGETABLE_FIELDS;
 
 /**
  * Steps whose flags can only be kept as filed, never corrected here: their sections carry no
- * fields a defect can find (the advocate is picked from a directory). A defect on one is
- * `explainOnly`.
+ * fields a defect can find. None today, but a step could go back to this.
  */
-export const EXPLAIN_ONLY_STEPS = ["advocate"] as const;
+export const EXPLAIN_ONLY_STEPS = [] as const;
 export type ExplainOnlyStep = (typeof EXPLAIN_ONLY_STEPS)[number];
 
 export const TARGETABLE_STEPS = Object.keys(TARGETABLE_FIELDS) as TargetableStep[];
@@ -195,6 +196,8 @@ function rowFor(draft: FilingDraft, target: DefectTarget): Row | undefined {
       return draft.adr as unknown as Row;
     case "affidavit":
       return draft as unknown as Row;
+    case "advocate":
+      return draft.advocates[i] as unknown as Row;
     default:
       return undefined;
   }
@@ -260,6 +263,12 @@ export function readTarget(draft: FilingDraft, target: DefectTarget): string | u
   if (target.field === OTHER_CASES_FIELD) {
     return Array.isArray(value) ? encodeOtherCases(value as OtherCase[]) : undefined;
   }
+  if (target.step === "advocate" && target.field === ADVOCATE_FIELD) {
+    const advocate = draft.advocates[target.instance ?? 0];
+    return advocate
+      ? encodeAdvocate({ ...advocate, advocateId: advocate.advocateId ?? "" })
+      : undefined;
+  }
   if (ADDRESS_FIELDS.has(target.field)) {
     const address = toAddress(value);
     return address ? encodeAddress(address) : undefined;
@@ -297,6 +306,8 @@ const ADDRESS_FIELDS = new Set([
 ]);
 /** The jurisdiction's list of other complaints pending, held as one value by a defect. */
 const OTHER_CASES_FIELD = "otherCases";
+/** An advocate row, held as one value by a defect on any of its fields. */
+const ADVOCATE_FIELD = "advocate";
 const POLICE_FIELDS = new Set(["addresses.0.police", "reps.0.police"]);
 /** Rich-text fields, by `step.field`: what the filer wrote is HTML, not a line of text. */
 const RICH_TEXT_FIELDS = new Set([
@@ -332,6 +343,8 @@ export type TargetControlKind =
   | "police"
   /** The other complaints pending: a list of court and case number rows. */
   | "otherCases"
+  /** An advocate: who they are, and the complainants they act for. */
+  | "advocate"
   /** Rich text (the prayer, the affidavit): the same editor the form uses. */
   | "richText"
   | "text"
@@ -379,6 +392,7 @@ export function targetControlKind(target: DefectTarget): TargetControlKind {
   if (targetDropDown(target)) return "dropdown";
   if (POLICE_FIELDS.has(target.field)) return "police";
   if (target.field === OTHER_CASES_FIELD) return "otherCases";
+  if (target.step === "advocate" && target.field === ADVOCATE_FIELD) return "advocate";
   if (RICH_TEXT_FIELDS.has(`${target.step}.${target.field}`)) return "richText";
   if (AMOUNT_FIELDS.has(target.field)) return "amount";
   if (DATE_FIELDS.has(target.field)) return "date";
@@ -440,6 +454,41 @@ export function decodeOtherCases(value: string): OtherCase[] | null {
   }
 }
 
+/** What a defect holds of an advocate: who they are, and the complainants they act for. */
+export type AdvocateValue = Pick<Advocate, "barNumber" | "name" | "forComplainants"> & {
+  /** The register's id for them, or empty when none is chosen. */
+  advocateId: string;
+};
+
+/** An advocate as the one string a defect compares. */
+export function encodeAdvocate(value: AdvocateValue): string {
+  return JSON.stringify({
+    advocateId: value.advocateId,
+    barNumber: value.barNumber,
+    name: value.name,
+    forComplainants: value.forComplainants,
+  });
+}
+
+/** The advocate an `encodeAdvocate` string holds, or `null` if it holds none. */
+export function decodeAdvocate(value: string): AdvocateValue | null {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const clients: unknown = Reflect.get(parsed, "forComplainants");
+    return {
+      advocateId: textOf(parsed, "advocateId"),
+      barNumber: textOf(parsed, "barNumber"),
+      name: textOf(parsed, "name"),
+      forComplainants: Array.isArray(clients)
+        ? clients.filter((k): k is number => typeof k === "number")
+        : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** The address an `encodeAddress` string holds, or `null` if it holds none. */
 export function decodeAddress(value: string): Address | null {
   try {
@@ -457,6 +506,15 @@ export function writeTarget(draft: FilingDraft, target: DefectTarget, value: str
   if (target.field === OTHER_CASES_FIELD) {
     const rows = decodeOtherCases(value);
     if (rows) setAtPath(row, target.field, rows);
+    return;
+  }
+  if (target.step === "advocate" && target.field === ADVOCATE_FIELD) {
+    const advocate = decodeAdvocate(value);
+    if (!advocate) return;
+    row.advocateId = advocate.advocateId || undefined;
+    row.barNumber = advocate.barNumber;
+    row.name = advocate.name;
+    row.forComplainants = advocate.forComplainants;
     return;
   }
   if (ADDRESS_FIELDS.has(target.field)) {

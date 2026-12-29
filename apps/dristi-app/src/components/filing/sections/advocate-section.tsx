@@ -49,7 +49,7 @@ import { useCourtText } from "@/components/court/court-provider";
 import { FormField } from "@/components/filing/form-field";
 import { ComboField } from "@/components/filing/inputs";
 import { SectionNotice, UnsavedNotice } from "@/components/filing/notices";
-import { useInCorrection } from "@/components/filing/posture";
+import { CorrectionInstance, useCorrection, useInCorrection } from "@/components/filing/posture";
 import { RemoveButton } from "@/components/filing/repeat-lists";
 import {
   SourcePanel,
@@ -68,6 +68,11 @@ export function AdvocateSection() {
   const { prev, next } = neighbours("advocate");
   const { profile } = useProfile();
   const inCorrection = useInCorrection();
+  /* In a correction the advocates are shown, and a flagged one is answered in the panel's card.
+     The search, the choice of complainants and the add / remove buttons are for the open filing
+     (or when the registrar has opened all of it), so they stand down while it is a correction. */
+  const correction = useCorrection();
+  const frozen = !!correction && !correction.unlockAll;
   const { unsaved, retryUnsaved, autosaveProps } = useCaseAdvocates({ skipAutosave: inCorrection });
   const { progress, dismiss } = useDraftProgress();
 
@@ -304,213 +309,226 @@ export function AdvocateSection() {
                     : selected.map((k) => choices[k]).join(", ");
 
               return (
-                <FormCard
-                  key={a.id}
-                  title={t("advocateSection_advocateValue", { value: String(i + 1) })}
-                  action={
-                    advocates.length > 1 ? (
-                      <RemoveButton
-                        label={t("advocateSection_removeAdvocateValue", { value: String(i + 1) })}
-                        onClick={() => removeAdvocate(i)}
-                      />
-                    ) : undefined
-                  }
-                >
-                  {/* A lone short answer takes half the card, like every other one. */}
-                  <HalfWidth>
-                    <FormField
-                      asGroup
-                      label={t("advocateSection_advocateFor")}
-                      required
-                      empty={selected.length === 0}
-                    >
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            aria-label={t("advocateSection_advocateFor")}
-                            className="w-full justify-between font-normal"
-                          >
-                            <span
-                              className={
-                                selected.length === 0
-                                  ? "min-w-0 truncate text-muted-foreground"
-                                  : "min-w-0 truncate"
-                              }
+                <CorrectionInstance key={a.id} value={i}>
+                  <FormCard
+                    title={t("advocateSection_advocateValue", { value: String(i + 1) })}
+                    action={
+                      advocates.length > 1 && !frozen ? (
+                        <RemoveButton
+                          label={t("advocateSection_removeAdvocateValue", { value: String(i + 1) })}
+                          onClick={() => removeAdvocate(i)}
+                        />
+                      ) : undefined
+                    }
+                  >
+                    {/* A lone short answer takes half the card, like every other one. */}
+                    <HalfWidth>
+                      <FormField
+                        asGroup
+                        name="advocate"
+                        label={t("advocateSection_advocateFor")}
+                        required
+                        empty={selected.length === 0}
+                      >
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              aria-label={t("advocateSection_advocateFor")}
+                              disabled={frozen}
+                              className="w-full justify-between font-normal"
                             >
-                              {forLabel}
-                            </span>
-                            <ChevronDownIcon
-                              data-icon="inline-end"
-                              aria-hidden
-                              className="text-muted-foreground"
-                            />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start">
-                          <DropdownMenuCheckboxItem
-                            checked={allSelected}
-                            onCheckedChange={() => toggleAll(i, allSelected)}
-                            onSelect={(event) => event.preventDefault()}
-                          >
-                            {t("advocateSection_allComplainants")}
-                          </DropdownMenuCheckboxItem>
-                          {choices.map((label, k) => {
-                            const inPerson = isPartyInPerson(draft.complainants[k]);
-                            return (
-                              <DropdownMenuCheckboxItem
-                                key={label}
-                                checked={!inPerson && selected.includes(k)}
-                                disabled={inPerson}
-                                onCheckedChange={() => toggleComplainant(i, k)}
-                                onSelect={(event) => event.preventDefault()}
+                              <span
+                                className={
+                                  selected.length === 0
+                                    ? "min-w-0 truncate text-muted-foreground"
+                                    : "min-w-0 truncate"
+                                }
                               >
-                                <span className="min-w-0 truncate">{label}</span>
-                                {inPerson ? (
-                                  <span className="ml-auto pl-3 text-caption font-medium text-muted-foreground">
-                                    {t("advocateSection_inPerson")}
-                                  </span>
-                                ) : null}
-                              </DropdownMenuCheckboxItem>
-                            );
-                          })}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </FormField>
-                  </HalfWidth>
+                                {forLabel}
+                              </span>
+                              <ChevronDownIcon
+                                data-icon="inline-end"
+                                aria-hidden
+                                className="text-muted-foreground"
+                              />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start">
+                            <DropdownMenuCheckboxItem
+                              checked={allSelected}
+                              onCheckedChange={() => toggleAll(i, allSelected)}
+                              onSelect={(event) => event.preventDefault()}
+                            >
+                              {t("advocateSection_allComplainants")}
+                            </DropdownMenuCheckboxItem>
+                            {choices.map((label, k) => {
+                              const inPerson = isPartyInPerson(draft.complainants[k]);
+                              return (
+                                <DropdownMenuCheckboxItem
+                                  key={label}
+                                  checked={!inPerson && selected.includes(k)}
+                                  disabled={inPerson}
+                                  onCheckedChange={() => toggleComplainant(i, k)}
+                                  onSelect={(event) => event.preventDefault()}
+                                >
+                                  <span className="min-w-0 truncate">{label}</span>
+                                  {inPerson ? (
+                                    <span className="ml-auto pl-3 text-caption font-medium text-muted-foreground">
+                                      {t("advocateSection_inPerson")}
+                                    </span>
+                                  ) : null}
+                                </DropdownMenuCheckboxItem>
+                              );
+                            })}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </FormField>
+                    </HalfWidth>
 
-                  {/*
+                    {/*
                 One search, not two fields. The bar number and the name are the same
                 lookup from two directions, so asking for both put one register behind
                 two boxes. Only advocates on the register can appear on a filing, so the
                 register is the whole path — there is nothing to type by hand.
               */}
-                  {found ? (
-                    <FormField asGroup label={t("advocateSection_advocate")} required empty={false}>
-                      <div className="flex items-start gap-3 rounded-lg bg-surface-sunken p-4">
-                        <span
-                          aria-hidden
-                          className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-success bg-success-muted text-success-muted-foreground"
-                        >
-                          <CheckIcon className="size-5" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-body font-semibold text-foreground">
-                            {a.name}
-                          </p>
-                          <p className="truncate text-caption text-muted-foreground">
-                            <Identifier
-                              value={a.barNumber}
-                              label={t("advocateSection_barRegistration")}
-                            />
-                          </p>
+                    {found ? (
+                      <FormField
+                        asGroup
+                        name="advocate"
+                        label={t("advocateSection_advocate")}
+                        required
+                        empty={false}
+                      >
+                        <div className="flex items-start gap-3 rounded-lg bg-surface-sunken p-4">
+                          <span
+                            aria-hidden
+                            className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-success bg-success-muted text-success-muted-foreground"
+                          >
+                            <CheckIcon className="size-5" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-body font-semibold text-foreground">
+                              {a.name}
+                            </p>
+                            <p className="truncate text-caption text-muted-foreground">
+                              <Identifier
+                                value={a.barNumber}
+                                label={t("advocateSection_barRegistration")}
+                              />
+                            </p>
+                          </div>
+                          {frozen ? null : (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-label={t("advocateSection_changeAdvocateValue", {
+                                value: String(i + 1),
+                              })}
+                              onClick={() => {
+                                setQuery(a.id, "");
+                                update((d) => {
+                                  d.advocates[i].advocateId = undefined;
+                                  d.advocates[i].barNumber = "";
+                                  d.advocates[i].name = "";
+                                });
+                              }}
+                            >
+                              {t("advocateSection_change")}
+                            </Button>
+                          )}
                         </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={t("advocateSection_changeAdvocateValue", {
-                            value: String(i + 1),
-                          })}
-                          onClick={() => {
-                            setQuery(a.id, "");
-                            update((d) => {
-                              d.advocates[i].advocateId = undefined;
-                              d.advocates[i].barNumber = "";
-                              d.advocates[i].name = "";
-                            });
-                          }}
-                        >
-                          {t("advocateSection_change")}
-                        </Button>
-                      </div>
-                    </FormField>
-                  ) : (
-                    // Not on the register yet: none chosen, whatever is typed in the search.
-                    <FormField
-                      label={t("advocateSection_advocate")}
-                      required
-                      empty
-                      missingError={
-                        queries[a.id]?.trim()
-                          ? courtText(t("advocateSection_chooseARegisteredAdvocate"))
-                          : undefined
-                      }
-                    >
-                      <ComboField
-                        value={queries[a.id] ?? ""}
-                        onChange={(v: string) => {
-                          setQuery(a.id, v);
-                          void searchRegister(v);
-                        }}
-                        items={register}
-                        filter={null}
-                        onSelect={(item) => {
-                          setQuery(a.id, "");
-                          choose(a.id, item as FoundAdvocate);
-                        }}
-                        itemKey={(item) => (item as FoundAdvocate).id}
-                        itemLabel={(item) => (item as FoundAdvocate).name}
-                        itemDisabled={(item) => addedElsewhere(a.id, item as FoundAdvocate)}
-                        renderItem={(item) => {
-                          const adv = item as FoundAdvocate;
-                          return (
-                            <span className="flex w-full min-w-0 items-center gap-3">
-                              <span className="flex min-w-0 flex-col">
-                                <span className="truncate font-medium">{adv.name}</span>
-                                <span className="truncate text-caption text-muted-foreground">
-                                  {/* A combobox row is an option — no control nested inside it. */}
-                                  <Identifier
-                                    value={adv.barNumber}
-                                    label={t("advocateSection_barRegistration")}
-                                    copyable={false}
-                                  />
-                                </span>
-                              </span>
-                              {addedElsewhere(a.id, adv) ? (
-                                <span className="ml-auto shrink-0 text-caption text-muted-foreground">
-                                  {t("advocateSection_alreadyAdded")}
-                                </span>
-                              ) : null}
-                            </span>
-                          );
-                        }}
-                        placeholder={t("advocateSection_nameOrBarNumber")}
-                        emptyLabel={
-                          searchFailed
-                            ? t("advocateSection_weCouldntSearchRightNowTry")
-                            : (queries[a.id] ?? "").trim().length < ADVOCATE_SEARCH_MIN_LENGTH
-                              ? t("advocateSection_startTypingAnAdvocatesNameOr")
-                              : t("advocateSection_noApprovedAdvocateByThatName")
+                      </FormField>
+                    ) : (
+                      // Not on the register yet: none chosen, whatever is typed in the search.
+                      <FormField
+                        name="advocate"
+                        label={t("advocateSection_advocate")}
+                        required
+                        empty
+                        missingError={
+                          queries[a.id]?.trim()
+                            ? courtText(t("advocateSection_chooseARegisteredAdvocate"))
+                            : undefined
                         }
-                        ariaLabel={t("advocateSection_advocate")}
-                      />
-                    </FormField>
-                  )}
+                      >
+                        <ComboField
+                          value={queries[a.id] ?? ""}
+                          onChange={(v: string) => {
+                            setQuery(a.id, v);
+                            void searchRegister(v);
+                          }}
+                          items={register}
+                          filter={null}
+                          onSelect={(item) => {
+                            setQuery(a.id, "");
+                            choose(a.id, item as FoundAdvocate);
+                          }}
+                          itemKey={(item) => (item as FoundAdvocate).id}
+                          itemLabel={(item) => (item as FoundAdvocate).name}
+                          itemDisabled={(item) => addedElsewhere(a.id, item as FoundAdvocate)}
+                          renderItem={(item) => {
+                            const adv = item as FoundAdvocate;
+                            return (
+                              <span className="flex w-full min-w-0 items-center gap-3">
+                                <span className="flex min-w-0 flex-col">
+                                  <span className="truncate font-medium">{adv.name}</span>
+                                  <span className="truncate text-caption text-muted-foreground">
+                                    {/* A combobox row is an option — no control nested inside it. */}
+                                    <Identifier
+                                      value={adv.barNumber}
+                                      label={t("advocateSection_barRegistration")}
+                                      copyable={false}
+                                    />
+                                  </span>
+                                </span>
+                                {addedElsewhere(a.id, adv) ? (
+                                  <span className="ml-auto shrink-0 text-caption text-muted-foreground">
+                                    {t("advocateSection_alreadyAdded")}
+                                  </span>
+                                ) : null}
+                              </span>
+                            );
+                          }}
+                          placeholder={t("advocateSection_nameOrBarNumber")}
+                          emptyLabel={
+                            searchFailed
+                              ? t("advocateSection_weCouldntSearchRightNowTry")
+                              : (queries[a.id] ?? "").trim().length < ADVOCATE_SEARCH_MIN_LENGTH
+                                ? t("advocateSection_startTypingAnAdvocatesNameOr")
+                                : t("advocateSection_noApprovedAdvocateByThatName")
+                          }
+                          ariaLabel={t("advocateSection_advocate")}
+                          disabled={frozen}
+                        />
+                      </FormField>
+                    )}
 
-                  {canUseProfile ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="w-fit"
-                      // Six identical "Use my details" in a row otherwise; the visible label
-                      // stays inside the accessible name, so voice control still works.
-                      aria-label={t("advocateSection_useMyDetailsForAdvocateValue", {
-                        value: String(i + 1),
-                      })}
-                      onClick={() => void fillFromProfile(a.id)}
-                    >
-                      <UserRoundIcon data-icon="inline-start" aria-hidden />
-                      {t("advocateSection_useMyDetails")}
-                    </Button>
-                  ) : null}
-                </FormCard>
+                    {canUseProfile && !frozen ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="w-fit"
+                        // Six identical "Use my details" in a row otherwise; the visible label
+                        // stays inside the accessible name, so voice control still works.
+                        aria-label={t("advocateSection_useMyDetailsForAdvocateValue", {
+                          value: String(i + 1),
+                        })}
+                        onClick={() => void fillFromProfile(a.id)}
+                      >
+                        <UserRoundIcon data-icon="inline-start" aria-hidden />
+                        {t("advocateSection_useMyDetails")}
+                      </Button>
+                    ) : null}
+                  </FormCard>
+                </CorrectionInstance>
               );
             })}
 
-        {allInPerson ? null : (
+        {allInPerson || frozen ? null : (
           <Button
             type="button"
             variant="outline"

@@ -19,7 +19,12 @@ import {
   jurisdictionFromCase,
   noticesFromCase,
 } from "./case-details-read";
-import { accusedFromCase, complainantsFromCase, witnessesFromCase } from "./case-read";
+import {
+  accusedFromCase,
+  advocatesFromCase,
+  complainantsFromCase,
+  witnessesFromCase,
+} from "./case-read";
 import { linkDocumentSlots, slotForFlaggedDocument } from "./correction-documents";
 import {
   accusedRowForOrdinal,
@@ -46,9 +51,9 @@ const BANK_FIELDS = ["ifsc", "bankName", "bankBranch"];
  * Raise it when hydration starts to fill something the screen reads, and every draft built
  * before is rebuilt from the case the next time it is opened.
  *   2 — the parties come from the case alone;  3 — the case's documents on their slots, witnesses;
- *   4 — the ADR preference, prayer and affidavit.
+ *   4 — the ADR preference, prayer and affidavit;  5 — the advocates and whom they act for.
  */
-export const CORRECTION_HYDRATION_VERSION = 4;
+export const CORRECTION_HYDRATION_VERSION = 5;
 
 /** The browser draft id a correction uses for a case — stable, so reopening reuses it. */
 export function correctionDraftId(caseId: string): string {
@@ -90,6 +95,11 @@ export function hydrateCorrectionDraft(
   };
   jurisdictionFromCase(read, next);
   adrFromCase(read, next);
+  // The advocates, after the complainants: each acts for some of them.
+  next.advocates = orStarter(
+    advocatesFromCase(read, [], next.complainants, (c) => c.caseParticipantIds?.[0]).parties,
+    draft.advocates,
+  );
   // The affidavit as it was filed, so the card starts from the text scrutiny saw.
   if (read.affidavit !== null) {
     next.affidavit = read.affidavit;
@@ -159,6 +169,10 @@ function fieldDefectTarget(item: CorrectionDefect, draft: FilingDraft): DefectTa
   // Auto-marked chain flags (dates that follow a flagged source date) are answered
   // automatically once their source is — the filer is never asked about them directly.
   if (item.autoMarked) return null;
+  if (target.kind === "field" && target.step === "advocate") {
+    // The flag counts the case's advocates; one the draft has no row for cannot be corrected.
+    if (!draft.advocates[target.instance ?? 0]) return explainOnly();
+  }
   if (target.kind === "field" && target.step === "accused") {
     // The flag's index counts accused people; the form's rows are accused parties.
     const row = accusedRowForOrdinal(draft, target.instance ?? 0);

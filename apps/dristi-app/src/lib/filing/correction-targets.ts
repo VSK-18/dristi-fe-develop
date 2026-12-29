@@ -82,6 +82,11 @@ const FIELD_TARGET: Record<string, { step: TargetableStep; field: string }> = {
   "ACC-24": { step: "accused", field: "jurisdiction" },
   // Witnesses.
   "LIT-27": { step: "complainant", field: "affidavit" },
+  // The advocate: who they are (ADV-3, and their name ADV-4, which follows it) and whom they act
+  // for (ADV-2) are one card, as the search and the choice of complainants are one step.
+  "ADV-2": { step: "advocate", field: "advocate" },
+  "ADV-3": { step: "advocate", field: "advocate" },
+  "ADV-4": { step: "advocate", field: "advocate" },
   "WIT-1": { step: "witnesses", field: "fullName" },
   "WIT-2": { step: "witnesses", field: "age" },
   "WIT-3": { step: "witnesses", field: "prove" },

@@ -10,7 +10,7 @@ import { intakeSlots } from "./selectors";
 import type { FilingDraft } from "./types";
 
 type Call = {
-  op: "participant" | "evidence" | "details" | "affidavit";
+  op: "participant" | "evidence" | "details" | "affidavit" | "advocate-add" | "advocate-end";
   id: string;
   body: unknown;
 };
@@ -19,7 +19,12 @@ function fakeApi() {
   const calls: Call[] = [];
   const api: Pick<
     CaseFilingRepository,
-    "updateEvidence" | "updateParticipant" | "saveDetails" | "saveAffidavit"
+    | "updateEvidence"
+    | "updateParticipant"
+    | "saveDetails"
+    | "saveAffidavit"
+    | "addAdvocate"
+    | "endRepresentation"
   > = {
     async updateEvidence(_caseId, id, patch) {
       calls.push({ op: "evidence", id, body: patch });
@@ -33,6 +38,13 @@ function fakeApi() {
     },
     async saveAffidavit(_caseId, affidavit) {
       calls.push({ op: "affidavit", id: "affidavit", body: affidavit });
+    },
+    async addAdvocate(_caseId, advocateId, clientIds) {
+      calls.push({ op: "advocate-add", id: advocateId, body: clientIds });
+      return clientIds.map((client) => `rep-${client}`);
+    },
+    async endRepresentation(_caseId, representationId) {
+      calls.push({ op: "advocate-end", id: representationId, body: null });
     },
   };
   return { api, calls };
@@ -243,6 +255,55 @@ describe("saveCorrectionField — the other parts of the case", () => {
       { court: "JMFC I", case_number: "CC 1/2025" },
       { court: "JMFC II", case_number: "CC 2/2025" },
     ]);
+  });
+
+  it("puts a corrected advocate on the case for the complainants they act for", async () => {
+    const d = createBlankDraft("d-adv");
+    d.complainants[0].caseParticipantIds = ["p-1"];
+    d.advocates[0] = {
+      ...d.advocates[0],
+      advocateId: "adv-2",
+      barNumber: "KL/2026/2",
+      name: "New Advocate",
+      forComplainants: [0],
+      // What the case holds: the earlier advocate, acting for the same complainant.
+      savedAdvocateId: "adv-1",
+      representations: { "p-1": "rep-old" },
+    };
+    const { api, calls } = fakeApi();
+    const saved: unknown[] = [];
+    assert.equal(
+      await saveCorrectionField(api, "case-1", "ADV-3[0]", d, undefined, (id, result) =>
+        saved.push([id, result]),
+      ),
+      true,
+    );
+    // The old advocate's representation ends, and the new one is added for the same client.
+    assert.deepEqual(
+      calls.map((c) => [c.op, c.id]),
+      [
+        ["advocate-end", "rep-old"],
+        ["advocate-add", "adv-2"],
+      ],
+    );
+    assert.deepEqual(saved, [
+      [d.advocates[0].id, { savedAdvocateId: "adv-2", representations: { "p-1": "rep-p-1" } }],
+    ]);
+  });
+
+  it("sends nothing for an advocate that the case already holds", async () => {
+    const d = createBlankDraft("d-adv-same");
+    d.complainants[0].caseParticipantIds = ["p-1"];
+    d.advocates[0] = {
+      ...d.advocates[0],
+      advocateId: "adv-1",
+      forComplainants: [0],
+      savedAdvocateId: "adv-1",
+      representations: { "p-1": "rep-1" },
+    };
+    const { api, calls } = fakeApi();
+    assert.equal(await saveCorrectionField(api, "case-1", "ADV-2[0]", d), false);
+    assert.equal(calls.length, 0);
   });
 
   it("has no write for an unknown ref", async () => {

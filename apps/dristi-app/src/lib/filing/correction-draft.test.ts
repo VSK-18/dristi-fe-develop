@@ -231,6 +231,40 @@ describe("buildCorrectionDefects — power of attorney", () => {
   });
 });
 
+describe("hydrateCorrectionDraft — the advocates", () => {
+  it("starts from the advocates the case holds, and the complainants each acts for", () => {
+    const draft = createBlankDraft("d-adv");
+    draft.complainants[0].caseParticipantIds = ["p-1"];
+    const read: CaseRead = {
+      ...EMPTY_CASE,
+      representations: [
+        {
+          representation_id: "rep-1",
+          advocate_id: "adv-1",
+          advocate_name: "Test Advocate",
+          bar_registration_id: "KL/2026/TEST01",
+          client_participant_id: "p-1",
+        } as CaseRead["representations"][number],
+      ],
+    };
+    const next = hydrateCorrectionDraft(read, draft, null);
+    assert.equal(next.advocates.length, 1);
+    assert.equal(next.advocates[0]?.name, "Test Advocate");
+    assert.equal(next.advocates[0]?.advocateId, "adv-1");
+  });
+
+  it("leaves out a flag on an advocate the draft has no row for", () => {
+    const draft = createBlankDraft("d-adv-gone");
+    draft.advocates = [];
+    const { defects } = buildCorrectionDefects(
+      corrections({ flags: [defect({ ref: "ADV-3[2]", section: "ADV", label: "Bar" })] }),
+      draft,
+    );
+    assert.equal(defects.length, 1);
+    assert.equal(defects[0]?.target.kind === "field" && defects[0].target.explainOnly, true);
+  });
+});
+
 describe("hydrateCorrectionDraft — the prayer and the affidavit", () => {
   it("starts from the prayer and the affidavit as they were filed", () => {
     const read: CaseRead = {
@@ -468,15 +502,15 @@ describe("a flag the form cannot correct", () => {
   const draft = () => createBlankDraft("d-explain");
 
   it("still gets a card, which can only keep the filed value", () => {
-    // The advocate's name is picked from a directory, not typed: nothing here to edit.
+    // A mobile number is verified by OTP, not typed here: nothing here to edit.
     const { defects, byN } = buildCorrectionDefects(
       corrections({
         flags: [
           defect({
             id: "f-adv",
-            ref: "ADV-4[0]",
-            section: "ADV",
-            label: "Full name",
+            ref: "LIT-3[0]",
+            section: "LIT",
+            label: "Mobile number",
             note: "check",
           }),
         ],
@@ -486,11 +520,11 @@ describe("a flag the form cannot correct", () => {
     assert.equal(defects.length, 1);
     assert.deepEqual(defects[0]?.target, {
       kind: "field",
-      step: "advocate",
+      step: "complainant",
       instance: 0,
-      field: "ADV-4",
-      label: "Full name",
-      sectionLabel: "ADV",
+      field: "LIT-3",
+      label: "Mobile number",
+      sectionLabel: "LIT",
       explainOnly: true,
     });
     // It has no value of its own, so it is always the value scrutiny saw.
@@ -537,8 +571,8 @@ describe("a flag the form cannot correct", () => {
       corrections({
         flags: [
           defect({
-            ref: "ADV-4[0]",
-            section: "ADV",
+            ref: "LIT-3[0]",
+            section: "LIT",
             answerKind: "EXPLAINED",
             answer: "the name is right",
           }),
@@ -552,7 +586,7 @@ describe("a flag the form cannot correct", () => {
 
   it("is not given a baseline to remember", () => {
     const d = draft();
-    const flags = corrections({ flags: [defect({ id: "f", ref: "ADV-4[0]", section: "ADV" })] });
+    const flags = corrections({ flags: [defect({ id: "f", ref: "LIT-3[0]", section: "LIT" })] });
     assert.equal(recordCorrectionBaselines(flags, d), d);
   });
 

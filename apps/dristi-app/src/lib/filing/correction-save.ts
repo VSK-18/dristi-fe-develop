@@ -8,6 +8,7 @@
 import { chequeEvidenceInfo, demandNoticeEvidenceInfo, returnMemoEvidenceInfo } from "./evidence";
 import { slotForFlaggedDocument } from "./correction-documents";
 import { accusedRowForOrdinal, parseFieldRef } from "./correction-targets";
+import { advocateChanged, advocateClientIds, saveAdvocate } from "./advocates";
 import { adrPrayerDetails, jurisdictionDetails } from "./details";
 import { caseFilingErrorMessage, isCaseSubmitted, type PartyRole } from "./data/cases-api";
 export { caseFilingErrorMessage, isCaseSubmitted };
@@ -29,7 +30,12 @@ import type { FilingDraft } from "./types";
 
 type SaveApi = Pick<
   CaseFilingRepository,
-  "updateEvidence" | "updateParticipant" | "saveDetails" | "saveAffidavit"
+  | "updateEvidence"
+  | "updateParticipant"
+  | "saveDetails"
+  | "saveAffidavit"
+  | "addAdvocate"
+  | "endRepresentation"
 >;
 
 /**
@@ -89,6 +95,16 @@ async function writeParty(
 }
 
 /**
+ * Told when an advocate was written to the case: the row, and what the case now holds for it
+ * (the advocate and the representation of each complainant), so a second write compares against
+ * it and does not repeat the first.
+ */
+export type AdvocateSaved = (
+  rowId: string,
+  saved: { savedAdvocateId: string; representations: Record<string, string> },
+) => void;
+
+/**
  * Save the field a flag `ref` names, as the draft now holds it. Returns whether a save was
  * issued (false when the field has no editable backend target, its row is not on the case,
  * or there is nothing to send yet).
@@ -99,6 +115,7 @@ export async function saveCorrectionField(
   ref: string,
   draft: FilingDraft,
   onPartySaved?: PartySaved,
+  onAdvocateSaved?: AdvocateSaved,
 ): Promise<boolean> {
   const parsed = parseFieldRef(ref);
   if (!parsed) return false;
@@ -209,6 +226,26 @@ export async function saveCorrectionField(
     const body = jurisdictionDetails(draft);
     if (!body) return false;
     await api.saveDetails(caseId, "jurisdiction_limitation", body);
+    return true;
+  }
+
+  // An advocate is saved as one representation per complainant they act for, so who they are
+  // and whom they act for go together, whichever of ADV-2, ADV-3 or ADV-4 was flagged.
+  if (fieldId.startsWith("ADV")) {
+    const advocate = draft.advocates[instance];
+    if (!advocate?.advocateId) return false;
+    const clientIds = advocateClientIds(
+      advocate,
+      draft.complainants,
+      (c) => c.caseParticipantIds?.[0],
+    );
+    // A client not on the case yet cannot be named, and nothing is sent until each is.
+    if (clientIds.length === 0 || clientIds.some((id) => !id)) return false;
+    const ids = clientIds as string[];
+    if (!advocateChanged(advocate.advocateId, ids, advocate)) return false;
+    const result = await saveAdvocate(api, caseId, advocate.advocateId, ids, advocate);
+    onAdvocateSaved?.(advocate.id, result);
+    if (result.error) throw result.error;
     return true;
   }
 

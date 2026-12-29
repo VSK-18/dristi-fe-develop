@@ -42,6 +42,16 @@ describe("fieldTargetForRef — cheque and police station ids", () => {
   });
 });
 
+describe("fieldTargetForRef — the advocate", () => {
+  it("maps who they are, their name and whom they act for to one card", () => {
+    for (const ref of ["ADV-2[0]", "ADV-3[1]", "ADV-4[0]"]) {
+      const target = fieldTargetForRef(ref, "L", "S");
+      assert.equal(target?.kind === "field" && target.step, "advocate");
+      assert.equal(target?.kind === "field" && target.field, "advocate");
+    }
+  });
+});
+
 describe("fieldTargetForRef — the other complaints pending", () => {
   it("maps the court and the case number to the one list", () => {
     for (const ref of ["JUR-7", "JUR-8"]) {
@@ -154,9 +164,6 @@ describe("fieldTargetForRef", () => {
   it("has no mapping for what the form cannot correct as a plain field", () => {
     // Mobile (verified by OTP), party-in-person / type, an accused's age: no plain editable control.
     for (const ref of ["LIT-3[0]", "LIT-1[0]", "LIT-2[0]", "ACC-3[0]"]) {
-      assert.equal(fieldTargetForRef(ref, "", ""), null, ref);
-    }
-    for (const ref of ["ADV-2[0]", "ADV-3[0]", "ADV-4[0]"]) {
       assert.equal(fieldTargetForRef(ref, "", ""), null, ref);
     }
   });
