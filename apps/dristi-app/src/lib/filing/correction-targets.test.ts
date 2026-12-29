@@ -20,6 +20,28 @@ describe("parseFieldRef", () => {
   });
 });
 
+describe("fieldTargetForRef — cheque and police station ids", () => {
+  const fieldOf = (ref: string) => {
+    const target = fieldTargetForRef(ref, "L", "S");
+    return target?.kind === "field" ? target.field : null;
+  };
+
+  it("follows the e-filing numbering of the cheque", () => {
+    assert.deepEqual(
+      ["2", "3", "5", "6", "7", "7a", "10"].map((n) => fieldOf(`CHQ-${n}[0]`)),
+      ["amount", "chequeNumber", "ifsc", "bankName", "bankBranch", "accountNumber", "returnReason"],
+    );
+  });
+
+  it("maps each police station to its own field", () => {
+    assert.deepEqual(["ACC-13[0]", "ACC-23[0]", "WIT-8[0]"].map(fieldOf), [
+      "addresses.0.police",
+      "reps.0.police",
+      "addresses.0.police",
+    ]);
+  });
+});
+
 describe("fieldTargetForRef", () => {
   it("maps the litigant, cheque and notice fields the form can edit", () => {
     assert.deepEqual(fieldTargetForRef("CHQ-1[0]", "Date on cheque", "Cheque 1"), {

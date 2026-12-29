@@ -104,8 +104,8 @@ export async function saveCorrectionField(
   if (fieldId.startsWith("CHQ")) {
     const cheque = draft.cheques[instance];
     if (!cheque) return false;
-    // CHQ-8/CHQ-9 are the return memo's dates; the rest are the cheque leaf's.
-    if (fieldId === "CHQ-8" || fieldId === "CHQ-9") {
+    // CHQ-8/9/10 are the return memo's (dates and reason); the rest are the cheque leaf's.
+    if (fieldId === "CHQ-8" || fieldId === "CHQ-9" || fieldId === "CHQ-10") {
       if (!cheque.returnMemoEvidenceId) return false;
       await api.updateEvidence(caseId, cheque.returnMemoEvidenceId, {
         evidenceInfo: returnMemoEvidenceInfo(cheque),

@@ -88,6 +88,7 @@ export const TARGETABLE_FIELDS = {
     "contacts.0.mobile",
     "contacts.0.email",
     "addresses.0.addr",
+    "addresses.0.police",
     // Institution entity field — present on the institution branch.
     "entType",
     // The first summoned rep's fields — RepresentativeList gives them name=.
@@ -96,6 +97,7 @@ export const TARGETABLE_FIELDS = {
     "reps.0.mobile",
     "reps.0.email",
     "reps.0.addr",
+    "reps.0.police",
     // Per-accused jurisdiction answer.
     "jurisdiction",
   ],
@@ -107,6 +109,7 @@ export const TARGETABLE_FIELDS = {
     "contacts.0.mobile",
     "contacts.0.email",
     "addresses.0.addr",
+    "addresses.0.police",
   ],
   "demand-notice": [
     "natureDebt",
@@ -254,6 +257,8 @@ export function readTarget(draft: FilingDraft, target: DefectTarget): string | u
     const address = toAddress(value);
     return address ? encodeAddress(address) : undefined;
   }
+  // A representative filed without a station holds none at all, which is still a blank one.
+  if (value === undefined && POLICE_FIELDS.has(target.field)) return "";
   return typeof value === "string" ? value : undefined;
 }
 
@@ -283,6 +288,7 @@ const ADDRESS_FIELDS = new Set([
   "poaHolder.perm",
   "reps.0.addr",
 ]);
+const POLICE_FIELDS = new Set(["addresses.0.police", "reps.0.police"]);
 const DATE_FIELDS = new Set([
   "dateOnCheque",
   "presentDate",
@@ -306,6 +312,7 @@ export type TargetControlKind =
   | "adr"
   /** A configured drop-down: which list it takes is `targetDropDown`. */
   | "dropdown"
+  | "police"
   | "text"
   /** Nothing to edit: the flag can only be kept as filed. */
   | "none";
@@ -349,6 +356,7 @@ export function targetControlKind(target: DefectTarget): TargetControlKind {
   if (YESNO_FIELDS.has(target.field)) return "yesno";
   if (target.field === "adr") return "adr";
   if (targetDropDown(target)) return "dropdown";
+  if (POLICE_FIELDS.has(target.field)) return "police";
   if (AMOUNT_FIELDS.has(target.field)) return "amount";
   if (DATE_FIELDS.has(target.field)) return "date";
   return "text";

@@ -179,6 +179,15 @@ describe("saveCorrectionField — the other parts of the case", () => {
     assert.deepEqual([calls[0]?.op, calls[0]?.id], ["evidence", "ev-1"]);
   });
 
+  it("writes a flagged return reason through the return memo", async () => {
+    const d = createBlankDraft("d-memo");
+    d.cheques[0].chequeEvidenceId = "ev-1";
+    d.cheques[0].returnMemoEvidenceId = "ev-2";
+    const { api, calls } = fakeApi();
+    assert.equal(await saveCorrectionField(api, "case-1", "CHQ-10[0]", d), true);
+    assert.deepEqual([calls[0]?.op, calls[0]?.id], ["evidence", "ev-2"]);
+  });
+
   it("has no write for an unknown ref", async () => {
     const { api, calls } = fakeApi();
     const d = savedDraft();

@@ -130,6 +130,8 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
         if (target.step === "demand-notice" && target.field === "deliveryDate") {
           return t("demandNoticeSection_dateOfDelivery");
         }
+        // The backend heads the list ("Police stations"); the card corrects one.
+        if (target.field.endsWith(".police")) return t("repeatLists_policeStation");
         return undefined;
       },
       section: (target: DefectTarget): string | undefined => {

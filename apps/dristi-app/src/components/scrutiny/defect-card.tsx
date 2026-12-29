@@ -52,6 +52,7 @@ import { Field, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui
 import { Textarea } from "@/components/ui/textarea";
 import { AddressFields } from "@/components/filing/address-fields";
 import { DateField } from "@/components/filing/date-field";
+import { PoliceStationCombo } from "@/components/filing/repeat-lists";
 import { OptionSelect, PrefixInput, TextField } from "@/components/filing/inputs";
 import { CorrectionSuspended } from "@/components/filing/posture";
 import { YesNoChoice } from "@/components/filing/yes-no-choice";
@@ -173,6 +174,17 @@ function OwnValue({
             onChange={(next) => onChange(encodeAddress(next))}
             idPrefix={id}
           />
+        </CorrectionSuspended>
+      </Field>
+    );
+  }
+  if (kind === "police") {
+    /* The form's own station search, so the filer picks the name the backend knows. */
+    return (
+      <Field className="gap-2">
+        <FieldTitle className="text-body-compact">{defect.target.label}</FieldTitle>
+        <CorrectionSuspended>
+          <PoliceStationCombo value={value} onChange={onChange} ariaLabel={defect.target.label} />
         </CorrectionSuspended>
       </Field>
     );

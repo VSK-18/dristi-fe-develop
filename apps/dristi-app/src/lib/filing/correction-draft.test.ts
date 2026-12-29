@@ -94,6 +94,17 @@ describe("buildCorrectionDefects", () => {
   });
 });
 
+describe("buildCorrectionDefects — the drawer's bank", () => {
+  it("opens the IFSC, bank name and branch when one of them is flagged", () => {
+    const { defects, autoUnlocked } = buildCorrectionDefects(
+      corrections({ flags: [defect({ id: "f", ref: "CHQ-5[0]", section: "CHQ" })] }),
+      createBlankDraft("d-bank"),
+    );
+    assert.equal(defects.length, 1);
+    assert.deepEqual([...autoUnlocked].sort(), ["cheque:0:bankBranch", "cheque:0:bankName"]);
+  });
+});
+
 describe("buildCorrectionDefects — a flagged document", () => {
   /** A draft whose complainant holds an identity proof on the case. */
   function draftWithIdProof() {

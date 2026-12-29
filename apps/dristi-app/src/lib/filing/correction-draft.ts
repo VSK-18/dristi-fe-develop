@@ -31,6 +31,12 @@ import type { FilingDraft, UserProfile } from "./types";
 const CORRECTION_DRAFT_PREFIX = "corr-";
 
 /**
+ * The drawer's bank: the backend opens all three when any one is flagged, since the IFSC
+ * names the bank and branch (`CHQ-5/6/7`).
+ */
+const BANK_FIELDS = ["ifsc", "bankName", "bankBranch"];
+
+/**
  * Which version of `hydrateCorrectionDraft` built a draft (`FilingDraft.correctionHydration`).
  * Raise it when hydration starts to fill something the screen reads, and every draft built
  * before is rebuilt from the case the next time it is opened.
@@ -280,6 +286,12 @@ export function buildCorrectionDefects(
     }
     const target = fieldDefectTarget(item, draft);
     if (!target) continue;
+    if (target.kind === "field" && target.step === "cheque" && BANK_FIELDS.includes(target.field)) {
+      // A flagged one of the three still shows as flagged: a card outranks the unlock.
+      for (const field of BANK_FIELDS) {
+        if (field !== target.field) autoUnlocked.add(`cheque:${target.instance ?? 0}:${field}`);
+      }
+    }
     const betterLabel = labels?.label?.(target);
     if (betterLabel && target.kind === "field") target.label = betterLabel;
     const betterSection = labels?.section?.(target);
