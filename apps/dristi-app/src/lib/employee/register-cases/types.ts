@@ -46,6 +46,8 @@ export type RegistrationTimelineStep = {
   key: string;
   /** Human label for the step, resolved from `TIMELINE_STEP_LABELS`. */
   label: string;
+  /** Which cheque the step belongs to, 0-based; absent for a step of the case as a whole. */
+  chequeIndex?: number;
   /** The day the step closed, "YYYY-MM-DD", or "" when the filing has no such date. */
   date: string;
   /** The statutory qualifier the backend computed under the step, or "". */

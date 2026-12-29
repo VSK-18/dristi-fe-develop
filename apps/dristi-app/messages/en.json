@@ -5005,6 +5005,7 @@
   "registerCaseScreen_timelineCOMPLAINT_FILED": "Complaint filed",
   "registerCaseScreen_timelineSCRUTINY": "Entered scrutiny",
   "registerCaseScreen_timelineWAITING": "Scrutiny cleared",
+  "registerCaseScreen_timelineOfCheque": "{step} · Cheque {n}",
   "registerCasesScreen_1ComplaintIsWaitingToBe": "1 complaint is waiting to be registered.",
   "registerCasesScreen_caseNameNumberOrAdvocate": "Case name, number or advocate",
   "registerCasesScreen_clearSearch": "Clear search",

@@ -14,6 +14,7 @@
 
 import { api, isApiError, type ApiClient } from "@/lib/api";
 import type { RegisterCase } from "@/lib/employee/register-cases";
+import { formatRupees } from "@/lib/employee/register-rows";
 import { htmlToText } from "@/lib/rich-text/plain";
 
 import {
@@ -132,6 +133,7 @@ function toScrutiny(body: ScrutinyBody): RegistrationScrutiny {
 type TimelineBody = {
   step?: unknown;
   date?: unknown;
+  cheque_index?: unknown;
   qualifier?: unknown;
   warning?: unknown;
 };
@@ -142,6 +144,7 @@ function toTimelineStep(body: TimelineBody): RegistrationTimelineStep {
     key,
     label: TIMELINE_STEP_LABELS[key] ?? key,
     date: typeof body.date === "string" ? body.date : "",
+    ...(typeof body.cheque_index === "number" ? { chequeIndex: body.cheque_index } : {}),
     qualifier: typeof body.qualifier === "string" ? body.qualifier : "",
     warning: body.warning === true,
   };
@@ -184,7 +187,7 @@ function toSummary(body: SummaryBody): RegistrationSummary {
           ? (cheque.demand_notice as Record<string, unknown>)
           : {};
       return {
-        amount: typeof cheque.amount === "string" ? cheque.amount : null,
+        amount: typeof cheque.amount === "number" ? formatRupees(cheque.amount) : null,
         number: typeof cheque.number === "string" ? cheque.number : null,
         drawnOn: {
           bank: typeof drawnOn.bank === "string" ? drawnOn.bank : null,
@@ -307,7 +310,8 @@ function fieldText(value: unknown): string {
   if (typeof value === "string") {
     return /<[^>]+>/.test(value) ? htmlToText(value) : value;
   }
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return String(value);
   if (Array.isArray(value)) return value.map(fieldText).filter(Boolean).join(", ");
   if (typeof value === "object") {
     return Object.values(value as Record<string, unknown>)

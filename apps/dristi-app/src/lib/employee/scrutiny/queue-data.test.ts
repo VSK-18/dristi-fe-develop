@@ -430,3 +430,34 @@ test("sandbox: a flag persists, its linked document rides along, and send-back n
   // The case with a draft sends back cleanly.
   await repo.sendBack("sbx-a", null);
 });
+
+test("http: shows a yes/no answer as Yes or No, and a police station beside its own address", async () => {
+  const { client } = fakeClient({
+    case: { id: "c1", parties: "A v. B" },
+    round: { number: 1 },
+    sections: [
+      {
+        id: "ACC",
+        title: "Accused",
+        groups: [
+          {
+            title: "Accused 1",
+            fields: [
+              { ref: "ACC-24[0]", label: "Resides within jurisdiction?", value: false },
+              { ref: "ACC-13[0]", label: "Police stations", value: [null, "Fort"] },
+            ],
+          },
+        ],
+      },
+    ],
+    bundle: [],
+    flags: { draft: [], raised_last_round: [] },
+    paper_upload: { reason: "OTP_NOT_RECEIVED", reason_note: "", given_at: "2026-07-04T10:00:00Z" },
+  });
+  const result = await new HttpScrutinyRepository(client).getCaseDetail("c1");
+  assert.equal(result?.fieldById["ACC-24[0]"]?.value, "No");
+  assert.equal(result?.fieldById["ACC-13[0]"]?.value, "—\nFort");
+  const paper = result?.fieldById["aff-paper-reason"];
+  assert.match(paper?.value ?? "", /The OTP didn't arrive/);
+  assert.equal(paper?.flaggable, false);
+});

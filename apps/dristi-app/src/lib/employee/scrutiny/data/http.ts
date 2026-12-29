@@ -13,6 +13,8 @@
  */
 
 import { api, isApiError, type ApiClient } from "@/lib/api";
+import { PAPER_REASON_CODES } from "@/lib/filing/data/cases-api";
+import { PAPER_FALLBACK_REASONS } from "@/lib/filing/options";
 import { htmlToText } from "@/lib/rich-text/plain";
 
 import type {
@@ -231,6 +233,8 @@ type DetailBody = {
   courtroom?: NamedBody | null;
   /** All courtrooms available for this establishment. */
   courtrooms?: unknown;
+  /** Present only when the case was signed on a physically signed copy (`SCR-15`). */
+  paper_upload?: { reason?: unknown; reason_note?: unknown; given_at?: unknown } | null;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -265,15 +269,20 @@ function scalarValue(value: unknown): { text: string; long: boolean } {
       ? { text: htmlToText(value), long: true }
       : { text: value, long: false };
   }
-  if (typeof value === "number" || typeof value === "boolean") {
-    return { text: String(value), long: false };
-  }
+  // A yes/no answer is stored as true/false; it is read as Yes/No, as the form asked it.
+  if (typeof value === "boolean") return { text: value ? "Yes" : "No", long: false };
+  if (typeof value === "number") return { text: String(value), long: false };
   if (isRecord(value)) return { text: objectText(value), long: false };
   return { text: "", long: false };
 }
 
 function normalizeValue(value: unknown): { text: string; long: boolean } {
   if (Array.isArray(value)) {
+    // Police stations come one per address, `null` where none was given: keep each in its
+    // address's place rather than closing the gap.
+    if (value.includes(null) && value.some((item) => typeof item === "string")) {
+      return { text: value.map((item) => scalarValue(item).text || DASH).join("\n"), long: true };
+    }
     const items = value.map(scalarValue);
     // One line per address; a plain list ("advocate for") reads inline.
     const stacked = value.some(isRecord);
@@ -430,6 +439,42 @@ function documentRows(bundle: BundleDoc[]): {
     };
   });
   return { group: { id: "docs", icon: "doc", title: "Documents", fields }, docRow };
+}
+
+/** `PhysicalSignReason`, in the words the filer picked from. */
+const PAPER_REASON_LABEL: Record<string, string> = Object.fromEntries(
+  PAPER_FALLBACK_REASONS.map(({ id, label }) => [PAPER_REASON_CODES[id], label]),
+);
+
+/**
+ * The paper upload's reason, on the Affidavit tab. It is not one of the backend's fields, so
+ * it cannot be flagged.
+ */
+function withPaperUpload(sections: SectionDef[], upload: DetailBody["paper_upload"]): SectionDef[] {
+  if (!upload) return sections;
+  const code = text(upload.reason);
+  const note = text(upload.reason_note).trim();
+  const given = isoToDate(upload.given_at);
+  const reason = [PAPER_REASON_LABEL[code] ?? code, note].filter(Boolean).join(" — ");
+  const group: FieldGroupDef = {
+    id: "paper-upload",
+    icon: "pen",
+    title: "Signed on paper",
+    fields: [
+      {
+        id: "aff-paper-reason",
+        label: "Why signed on paper",
+        value: given ? `${reason} · given ${given}` : reason,
+        flaggable: false,
+      },
+    ],
+  };
+  if (sections.some((section) => section.id === "aff")) {
+    return sections.map((section) =>
+      section.id === "aff" ? { ...section, groups: [...section.groups, group] } : section,
+    );
+  }
+  return [...sections, { id: "aff", num: "4", title: "Affidavit", groups: [group] }];
 }
 
 /** "A v. B" → complainant and accused; a line that does not split keeps the whole. */
@@ -669,7 +714,10 @@ function toScrutinyCase(body: DetailBody, history: HistoryBody | null = null): S
   const bundle = Array.isArray(body.bundle) ? (body.bundle as BundleBody[]).map(toBundleDoc) : [];
   const documents = documentRows(bundle);
   const docRow = documents?.docRow ?? {};
-  const sections = toSections(body.sections, documents?.group ?? null);
+  const sections = withPaperUpload(
+    toSections(body.sections, documents?.group ?? null),
+    body.paper_upload,
+  );
   const allFields = flatten(sections);
   const drafts = Array.isArray(body.flags?.draft) ? (body.flags.draft as FlagBody[]) : [];
   const raisedLastRound = Array.isArray(body.flags?.raised_last_round)
